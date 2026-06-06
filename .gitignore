@@ -4,6 +4,8 @@ __pycache__/
 *.pyc
 node_modules/
 remotion-workspace/out/
+# Remotion render output (regenerable — stills, contact sheets, asset-prompt md)
+remotion/out/
 
 # Media — large, reproducible from raw footage (Samsung drive) + cuts.json + animations.json
 *.mp4

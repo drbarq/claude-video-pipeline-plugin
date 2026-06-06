@@ -75,7 +75,13 @@ def fmt_duration(seconds: float) -> str:
 
 
 def slug_for(episode: str) -> str | None:
-    """Find scripts/{episode}-{slug}.md and return the slug part."""
+    """Return the slug for an episode's script.
+
+    "" means the script is id-only (scripts/{episode}.md) — a valid case, delivery
+    file is named {episode}.mp4. None means no script was found at all.
+    """
+    if (SCRIPTS_DIR / f"{episode}.md").exists():
+        return ""
     prefix = f"{episode}-"
     for md in sorted(SCRIPTS_DIR.glob(f"{episode}-*.md")):
         if md.name.endswith(".bak"):
@@ -121,7 +127,7 @@ def build_jobs(
     jobs: list[Job] = []
     for ep in episodes:
         slug = slug_for(ep)
-        if not slug:
+        if slug is None:
             print(f"!! {ep}: no script found in scripts/, skipping", file=sys.stderr)
             continue
         for v in variants:
@@ -132,11 +138,13 @@ def build_jobs(
                 continue
             out_dir = output_root or (PROJECT_ROOT / DELIVERY_TEMPLATE.format(variant=v))
             out_dir.mkdir(parents=True, exist_ok=True)
+            # id-only episodes (empty slug) → {episode}.mp4, else {episode}-{slug}.mp4
+            dest_name = f"{ep}-{slug}.mp4" if slug else f"{ep}.mp4"
             jobs.append(Job(
                 episode=ep,
                 variant=v,
                 source=src,
-                dest=out_dir / f"{ep}-{slug}.mp4",
+                dest=out_dir / dest_name,
             ))
     return jobs
 

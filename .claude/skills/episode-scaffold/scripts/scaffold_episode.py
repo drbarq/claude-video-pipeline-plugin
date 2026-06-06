@@ -74,14 +74,29 @@ def build_sections(variants: list[str]) -> list[dict]:
 
 
 def find_script(episode: str) -> Path | None:
-    """Look for scripts/{episode}-*.md and return the first match."""
-    matches = sorted((PROJECT_ROOT / "scripts").glob(f"{episode}-*.md"))
+    """Find the script for an episode.
+
+    Two naming styles are supported:
+      - id + slug:   scripts/{episode}-{slug}.md   (e.g. E04-five-minute-tour.md)
+      - id only:     scripts/{episode}.md          (e.g. 2026-06-06-learn-ai.md)
+    Exact `{episode}.md` wins so a self-describing id doesn't accidentally match a
+    longer sibling's `{episode}-*.md`.
+    """
+    sdir = PROJECT_ROOT / "scripts"
+    exact = sdir / f"{episode}.md"
+    if exact.exists():
+        return exact
+    matches = sorted(p for p in sdir.glob(f"{episode}-*.md") if not p.name.endswith(".bak"))
     return matches[0] if matches else None
 
 
 def derive_slug(script_path: Path, episode: str) -> str:
-    """Extract slug from filename: E04-five-minute-tour.md -> 'five-minute-tour'."""
-    stem = script_path.stem  # e.g. "E04-five-minute-tour"
+    """Slug = the part of the filename after `{episode}-`, or "" when the id is the
+    whole filename (scripts/{episode}.md). Empty slug is fine — downstream skills
+    fall back to the id for naming."""
+    stem = script_path.stem
+    if stem == episode:
+        return ""
     prefix = f"{episode}-"
     if stem.startswith(prefix):
         return stem[len(prefix):]
@@ -117,16 +132,15 @@ def main() -> int:
         return 1
     series = derive_series(episode)
 
-    # Resolve slug + title from script if available
+    # Resolve slug + title. With an "id only" script (scripts/{episode}.md) or no
+    # script yet, slug is empty and the id itself identifies the episode.
     script_path = find_script(episode)
-    slug = args.slug or (derive_slug(script_path, episode) if script_path else None)
+    slug = args.slug if args.slug is not None else (derive_slug(script_path, episode) if script_path else "")
     title = args.title or (derive_title(script_path) if script_path else None)
-
-    if not slug:
-        print(f"  ✗ no script found at scripts/{episode}-*.md and --slug not provided", file=sys.stderr)
-        return 1
     if not title:
-        title = slug.replace("-", " ").title()
+        # Fall back to a readable title: the slug, else the id minus a leading date.
+        base = slug or re.sub(r"^\d{4}-\d{2}-\d{2}-", "", episode)
+        title = base.replace("-", " ").title() if base else episode
 
     print(f"  Episode: {episode}")
     print(f"  Series:  {series}")

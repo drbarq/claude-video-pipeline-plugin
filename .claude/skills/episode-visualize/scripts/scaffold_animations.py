@@ -39,7 +39,11 @@ def refined_path(episode: str, variant: str) -> Path:
 
 
 def script_path(episode: str) -> Path | None:
-    scripts = sorted((PROJECT_ROOT / "scripts").glob(f"{episode}-*.md"))
+    sdir = PROJECT_ROOT / "scripts"
+    exact = sdir / f"{episode}.md"          # id-only naming: scripts/{episode}.md
+    if exact.exists():
+        return exact
+    scripts = sorted(p for p in sdir.glob(f"{episode}-*.md") if not p.name.endswith(".bak"))
     return scripts[0] if scripts else None
 
 

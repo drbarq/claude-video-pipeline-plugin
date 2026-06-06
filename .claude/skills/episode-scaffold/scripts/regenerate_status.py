@@ -76,6 +76,21 @@ def slug_for(episode: str) -> str:
     return ""
 
 
+def display_title(episode: str, slug: str) -> str:
+    """Best display title for the STATUS table: session.json title, else the slug,
+    else the id with a leading date stripped."""
+    session_path = PROJECT_ROOT / "episodes" / episode / "session.json"
+    if session_path.exists():
+        try:
+            t = json.loads(session_path.read_text()).get("title")
+            if t:
+                return t
+        except (json.JSONDecodeError, OSError):
+            pass
+    base = slug or re.sub(r"^\d{4}-\d{2}-\d{2}-", "", episode)
+    return base.replace("-", " ").title() if base else episode
+
+
 def list_episodes() -> list[tuple[str, str]]:
     """Return (episode_id, slug) for every scaffolded episode.
 
@@ -156,7 +171,7 @@ def main() -> int:
     ]
 
     for ep, slug in episodes:
-        title = slug.replace("-", " ").title()
+        title = display_title(ep, slug)
         status = episode_status(ep)
         cells = ["✓" if status[s] else "—" for s in STAGES]
         lines.append(f"| `{ep}` | {title} | " + " | ".join(cells) + " |")

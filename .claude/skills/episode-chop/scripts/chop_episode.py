@@ -78,11 +78,16 @@ def load_transcript(episode: str, take_path: Path) -> dict | None:
 
 def extract_script_spoken(episode: str) -> tuple[Path | None, list[dict]]:
     """Parse the script and return (path, sections-with-spoken-text)."""
-    matches = [p for p in (PROJECT_ROOT / "scripts").glob(f"{episode}-*.md")
-               if not p.name.endswith(".bak")]
-    if not matches:
-        return None, []
-    script_path = matches[0]
+    sdir = PROJECT_ROOT / "scripts"
+    exact = sdir / f"{episode}.md"          # id-only naming: scripts/{episode}.md
+    if exact.exists():
+        script_path = exact
+    else:
+        matches = [p for p in sdir.glob(f"{episode}-*.md")
+                   if not p.name.endswith(".bak")]
+        if not matches:
+            return None, []
+        script_path = matches[0]
     text = script_path.read_text()
 
     section_re = re.compile(r"^###\s+🎬\s+(.*)$", re.MULTILINE)

@@ -1,0 +1,7 @@
+{
+  "name": "claude-video-pipeline",
+  "version": "0.1.0",
+  "description": "Use Claude as your video editor: a script-to-delivery pipeline of skills (scaffold, transcribe, chop, render, refine, visualize, compress) driven by one project config file. Run the pipeline-setup skill to onboard a new project.",
+  "author": "Joe Tustin",
+  "keywords": ["video", "editing", "ffmpeg", "deepgram", "remotion", "transcription"]
+}

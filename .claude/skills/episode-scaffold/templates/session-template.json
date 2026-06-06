@@ -1,0 +1,20 @@
+{
+  "episode": "{EPISODE}",
+  "series": "{SERIES}",
+  "title": "{TITLE}",
+  "slug": "{SLUG}",
+  "script_path": "{SCRIPT_PATH}",
+  "filming_date": null,
+  "duration_target_seconds": 270,
+  "wpm_target": 130,
+  "sections": [
+    {"id": "body", "variant": "main", "type": "body"}
+  ],
+  "sources": {
+    "camera": "camera.mp4",
+    "audio":  "audio.wav",
+    "screen": "screen.mov"
+  },
+  "recordings_dir": null,
+  "take_pattern": "*-composite.mkv"
+}

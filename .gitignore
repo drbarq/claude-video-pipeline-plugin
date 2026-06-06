@@ -1,0 +1,23 @@
+.env
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+remotion-workspace/out/
+
+# Media — large, reproducible from raw footage (Samsung drive) + cuts.json + animations.json
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.m4a
+*.mp3
+
+# Delivery copies are 100% video — folders ignored wholesale.
+# Matches the delivery_dir_template default ({variant}-episodes/).
+*-episodes/
+
+# FFmpeg working cache (lives on Samsung drive normally, here for safety)
+render-cache/
+</content>
+</invoke>

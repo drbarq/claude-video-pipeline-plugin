@@ -6,15 +6,16 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { colors, easings, fonts } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["600", "800"],
-});
+import { easings } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onBg } from "../themes/contrast";
 
 // Source video frame rate (the staged source.mp4 is 23.976fps).
 const SOURCE_FPS = 23.976;
+
+// no tint token in VideoTheme; static grade tints for the firewall columns.
+const COOL_TINT = "rgba(120, 180, 220, 0.22)";
+const WARM_TINT = "rgba(220, 160, 80, 0.22)";
 
 export interface TriColumnGradeProps {
   // Source video start time in seconds — the moment in the source where
@@ -32,6 +33,8 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   // Entry: dividers draw top-to-bottom over 300ms.
   const enter = interpolate(frame, [0, fps * 0.3], [0, 1], {
@@ -75,7 +78,7 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
         writingMode: "vertical-rl",
         transform: side === "left" ? "rotate(180deg)" : "none",
         color,
-        fontFamily: `${interFamily}, ${fonts.sans}`,
+        fontFamily: fonts.sans,
         fontSize: 96,
         fontWeight: 800,
         letterSpacing: 18,
@@ -139,14 +142,14 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
   );
 
   return (
-    <AbsoluteFill style={{ backgroundColor: colors.bg }}>
+    <AbsoluteFill style={{ backgroundColor: theme.palette.bg }}>
       {/* Left column — cool grade, PERSONAL */}
       {column(
         { left: 0 },
         0,
         leftW,
         "saturate(0.7) brightness(0.85) hue-rotate(-15deg) contrast(1.05)",
-        colors.coolTint,
+        COOL_TINT,
       )}
 
       {/* Center column — clean (no grade) */}
@@ -164,7 +167,7 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
         width - rightW,
         rightW,
         "saturate(0.7) brightness(0.95) hue-rotate(15deg) contrast(1.05)",
-        colors.warmTint,
+        WARM_TINT,
       )}
 
       {/* Vertical text labels on outer edges */}
@@ -178,7 +181,8 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
           pointerEvents: "none",
         }}
       >
-        {verticalText("PERSONAL", colors.fg, "left")}
+        {/* Labels sit over video; onBg is the faithful "on the bg layer" pick. */}
+        {verticalText("PERSONAL", onBg(theme), "left")}
       </div>
       <div
         style={{
@@ -190,7 +194,7 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
           pointerEvents: "none",
         }}
       >
-        {verticalText("WORK", colors.fg, "right")}
+        {verticalText("WORK", onBg(theme), "right")}
       </div>
 
       {/* 2px hairline dividers — draw top-to-bottom on entry */}
@@ -201,7 +205,7 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
           left: leftW,
           width: 2,
           height: dividerH,
-          backgroundColor: colors.accent,
+          backgroundColor: theme.palette.accent,
         }}
       />
       <div
@@ -211,7 +215,7 @@ export const TriColumnGrade: React.FC<TriColumnGradeProps> = ({
           left: width - rightW - 2,
           width: 2,
           height: dividerH,
-          backgroundColor: colors.accent,
+          backgroundColor: theme.palette.accent,
         }}
       />
     </AbsoluteFill>

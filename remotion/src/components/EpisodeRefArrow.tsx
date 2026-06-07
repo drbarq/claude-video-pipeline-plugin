@@ -5,16 +5,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { colors, easings, fonts } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500"],
-});
-const { fontFamily: monoFamily } = loadJetBrainsMono("normal", {
-  weights: ["500"],
-});
+import { easings } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onSurface } from "../themes/contrast";
 
 export const episodeRefArrowSchema = z.object({
   episode: z.string(),
@@ -34,6 +27,8 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   const fadeIn = interpolate(frame, [0, fps * 0.3], [0, 1], {
     easing: easings.enter,
@@ -72,11 +67,11 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
           right: isRight ? 72 : undefined,
           left: isRight ? undefined : 72,
           opacity,
-          backgroundColor: colors.surface,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.surface,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 6,
           padding: "14px 20px",
-          fontFamily: `${interFamily}, ${fonts.sans}`,
+          fontFamily: fonts.sans,
           display: "flex",
           alignItems: "center",
           gap: 14,
@@ -85,9 +80,9 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
       >
         <div
           style={{
-            fontFamily: `${monoFamily}, ${fonts.mono}`,
+            fontFamily: fonts.mono,
             fontSize: 18,
-            color: colors.accent,
+            color: theme.palette.accent,
             fontWeight: 500,
           }}
         >
@@ -97,13 +92,13 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
           style={{
             width: 1,
             height: 18,
-            backgroundColor: colors.border,
+            backgroundColor: theme.palette.border,
           }}
         />
         <div
           style={{
             fontSize: 16,
-            color: colors.fg,
+            color: onSurface(theme),
             fontWeight: 400,
           }}
         >
@@ -118,7 +113,7 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
         >
           <path
             d="M 2 10 L 28 2"
-            stroke={colors.accent}
+            stroke={theme.palette.accent}
             strokeWidth="2"
             strokeLinecap="round"
             pathLength={1}
@@ -126,7 +121,7 @@ export const EpisodeRefArrow: React.FC<EpisodeRefArrowProps> = ({
           />
           <path
             d="M 28 2 L 22 2 M 28 2 L 28 8"
-            stroke={colors.accent}
+            stroke={theme.palette.accent}
             strokeWidth="2"
             strokeLinecap="round"
             opacity={Math.max(0, (arrow - 0.7) / 0.3)}

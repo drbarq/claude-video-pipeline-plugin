@@ -110,6 +110,38 @@ def renders_dir(episode: str) -> Path:
     return d
 
 
+def render_resolution() -> dict:
+    """Remotion canvas resolution from pipeline.config.json render.resolution.
+    Defaults to portrait 1080x1920 if unset. Always returns {width, height} ints."""
+    res = (CONFIG.get("render") or {}).get("resolution") or {}
+    try:
+        w = int(res.get("width", 1080))
+        h = int(res.get("height", 1920))
+    except (TypeError, ValueError):
+        w, h = 1080, 1920
+    return {"width": w, "height": h}
+
+
+def load_theme_props(episode: str, variant: str) -> dict:
+    """Load episodes/{ep}/renders/theme-{variant}.json if present and merge its
+    theme key through to Remotion props. The file is either {"themeId": "..."} or
+    {"theme": {...}}; pass whichever key exists as-is. Absent → {} (engineer default)."""
+    p = renders_dir(episode) / f"theme-{variant}.json"
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text())
+    except (json.JSONDecodeError, OSError):
+        return {}
+    out = {}
+    if isinstance(data, dict):
+        if "theme" in data:
+            out["theme"] = data["theme"]
+        if "themeId" in data:
+            out["themeId"] = data["themeId"]
+    return out
+
+
 def transcript_paths(episode: str, variant: str) -> dict:
     d = renders_dir(episode)
     return {
@@ -329,7 +361,11 @@ def step_render(episode: str, variant: str) -> int:
     _stage_asset_files(episode, config, public_dir)
 
     out_path = overlay_master_path(episode, variant)
-    props_json = json.dumps({"config": config})
+    props_json = json.dumps({
+        "config": config,
+        "resolution": render_resolution(),
+        **load_theme_props(episode, variant),
+    })
     cmd = [
         "npx", "remotion", "render",
         "EpisodeOverlays",
@@ -494,10 +530,12 @@ def _build_section_configs(config: dict) -> list[dict]:
     return out
 
 
-def _render_overlay_segment(section_config: dict, out_path: Path) -> bool:
+def _render_overlay_segment(section_config: dict, out_path: Path,
+                            extra_props: dict | None = None) -> bool:
     """Render a short EpisodeOverlays clip with this single-section config as a
-    transparent ProRes 4444 mov. Returns True on success."""
-    props_json = json.dumps({"config": section_config})
+    transparent ProRes 4444 mov. Returns True on success. extra_props carries the
+    resolution + theme props through to match the full-render prop contract."""
+    props_json = json.dumps({"config": section_config, **(extra_props or {})})
     cmd = [
         "npx", "remotion", "render",
         "EpisodeOverlays",
@@ -530,8 +568,6 @@ def _composite_segment(src: Path, src_start: float, duration: float,
     )
     w_h = probe.stdout.strip().split("x")
     sw, sh = int(w_h[0]), int(w_h[1])
-    scale_w = sw / 1920
-    scale_h = sh / 1080
 
     # Preview clips are throwaway — recomputed every iteration. Use Apple Silicon
     # Media Engine for both decode (-hwaccel videotoolbox) and encode
@@ -544,7 +580,10 @@ def _composite_segment(src: Path, src_start: float, duration: float,
         "-ss", str(src_start), "-i", str(src),
         "-i", str(overlay),
         "-filter_complex",
-        f"[1:v]scale=iw*{scale_w}:ih*{scale_h}[ov];[0:v][ov]overlay",
+        # Scale the overlay master (rendered at the Remotion canvas resolution =
+        # render.resolution, e.g. portrait 1080x1920) to the SOURCE's actual
+        # dimensions, then overlay. Works for portrait and landscape sources alike.
+        f"[1:v]scale={sw}:{sh}[ov];[0:v][ov]overlay",
         "-t", str(duration),
         "-c:v", "hevc_videotoolbox", "-b:v", "12M", "-tag:v", "hvc1",
         "-c:a", "aac", "-b:a", "128k",
@@ -583,12 +622,14 @@ def step_preview(episode: str, variant: str) -> int:
     out_dir = preview_dir(episode, variant)
     print(f"  → rendering {len(sections)} preview clip(s) to {out_dir.relative_to(PROJECT_ROOT)}")
 
+    extra_props = {"resolution": render_resolution(), **load_theme_props(episode, variant)}
+
     for i, sec in enumerate(sections):
         clip_overlay = out_dir / f"{sec['name']}-overlay.mov"
         clip_final = out_dir / f"{sec['name']}.mp4"
         duration = float(sec["config"]["duration_seconds"])
         print(f"  [{i+1}/{len(sections)}] {sec['name']} — {duration:.1f}s starting at source {sec['source_start']:.1f}s")
-        ok = _render_overlay_segment(sec["config"], clip_overlay)
+        ok = _render_overlay_segment(sec["config"], clip_overlay, extra_props)
         if not ok:
             print(f"    ✗ overlay render failed", file=sys.stderr)
             return 1
@@ -631,9 +672,7 @@ def step_composite(episode: str, variant: str) -> int:
     )
     w_h = probe.stdout.strip().split("x")
     sw, sh = int(w_h[0]), int(w_h[1])
-    scale_w = sw / 1920
-    scale_h = sh / 1080
-    print(f"  source: {sw}x{sh}  overlay scale: {scale_w:.2f}x{scale_h:.2f}")
+    print(f"  source: {sw}x{sh}  overlay scaled to source dimensions")
 
     # Final deliverable: hardware encode via hevc_videotoolbox at 20 Mbps to
     # roughly match the source's rough-cut bitrate. libx264 -crf 18 -preset
@@ -647,7 +686,10 @@ def step_composite(episode: str, variant: str) -> int:
         "-i", str(src),
         "-i", str(overlay),
         "-filter_complex",
-        f"[1:v]scale=iw*{scale_w}:ih*{scale_h}[ov];[0:v][ov]overlay",
+        # Scale the overlay master (rendered at the Remotion canvas resolution =
+        # render.resolution) to the SOURCE's actual dimensions, then overlay.
+        # Works for portrait (1080x1920) and landscape sources alike.
+        f"[1:v]scale={sw}:{sh}[ov];[0:v][ov]overlay",
         "-c:v", "hevc_videotoolbox", "-b:v", "20M", "-tag:v", "hvc1",
         "-c:a", "copy",
         "-y", str(out),

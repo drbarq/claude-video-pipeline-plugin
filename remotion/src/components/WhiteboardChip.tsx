@@ -7,14 +7,19 @@ import {
   useVideoConfig,
 } from "remotion";
 import { loadFont as loadCaveat } from "@remotion/google-fonts/Caveat";
-import { colors, easings, fonts } from "../theme";
+import { easings } from "../theme";
+import { useTheme } from "../themes/context";
+import { onSurface } from "../themes/contrast";
 
+// Caveat (handwriting) has no equivalent in the VideoTheme typography or in
+// fonts.ts / useFonts(); it's whiteboard-register identity, kept static — same
+// rationale the spec gives for keeping texture.* grain static.
 const { fontFamily: caveatFamily } = loadCaveat("normal", {
   weights: ["400", "500", "700"],
 });
 
-// Coords are on a 1920x1080 design canvas; ffmpeg scales the transparent
-// overlay to source dimensions at composite time.
+// Coords are on a 1080x1920 portrait design canvas; ffmpeg scales the
+// transparent overlay to source dimensions at composite time.
 export const whiteboardChipSchema = z.object({
   term: z.string(),
   note: z.string(),
@@ -83,6 +88,13 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  // Orphan tokens with no VideoTheme equivalent (paper/ink/markerAmber): map to
+  // the theme so the board adopts the look. paper->surface, ink->onSurface
+  // (legible on that surface), markerAmber->accent (parallels
+  // registerStripAmber->accent). This themes the whiteboard rather than keeping
+  // the static cream-paper register.
+  const ink = onSurface(theme);
 
   // Phases occupy these fractions of an entire 1.7-second build-in.
   // Master progress 0..1 = first 1.7s of the chip.
@@ -154,9 +166,9 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
       style={{ backgroundColor: "transparent", opacity: fadeOut }}
     >
       <svg
-        width="1920"
-        height="1080"
-        viewBox="0 0 1920 1080"
+        width="1080"
+        height="1920"
+        viewBox="0 0 1080 1920"
         style={{ position: "absolute", inset: 0 }}
       >
         <rect
@@ -164,14 +176,14 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
           y={anchorY + 3}
           width={width - 6}
           height={height - 6}
-          fill={colors.paper}
+          fill={theme.palette.surface}
           opacity={fill * 0.96}
           rx={4}
         />
         <path
           d={rectPath}
           fill="none"
-          stroke={colors.ink}
+          stroke={ink}
           strokeWidth={4}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -181,7 +193,7 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
         <path
           d={underlinePath}
           fill="none"
-          stroke={colors.markerAmber}
+          stroke={theme.palette.accent}
           strokeWidth={8}
           strokeLinecap="round"
           opacity={0.8}
@@ -193,7 +205,7 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
             <path
               d={arrowPath}
               fill="none"
-              stroke={colors.ink}
+              stroke={ink}
               strokeWidth={4.5}
               strokeLinecap="round"
               pathLength={1}
@@ -203,7 +215,7 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
               <path
                 d={arrowheadPath}
                 fill="none"
-                stroke={colors.ink}
+                stroke={ink}
                 strokeWidth={4.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -221,8 +233,8 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
           left: anchorX + 28,
           top: anchorY + 28,
           width: width - 56,
-          fontFamily: `${caveatFamily}, ${fonts.hand}`,
-          color: colors.ink,
+          fontFamily: `${caveatFamily}, cursive`,
+          color: ink,
           pointerEvents: "none",
         }}
       >
@@ -231,7 +243,7 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
             fontSize: termFontPx,
             fontWeight: 700,
             lineHeight: 1.0,
-            color: colors.ink,
+            color: ink,
             opacity: termIn,
             transform: `translateY(${(1 - termIn) * 6}px)`,
             letterSpacing: 0.5,
@@ -244,7 +256,7 @@ export const WhiteboardChip: React.FC<WhiteboardChipProps> = ({
             fontSize: 32,
             fontWeight: 500,
             lineHeight: 1.2,
-            color: colors.ink,
+            color: ink,
             marginTop: 18,
             opacity: noteIn,
             transform: `translateY(${(1 - noteIn) * 4}px)`,

@@ -6,8 +6,8 @@
     "dev": "remotion studio",
     "build": "remotion render",
     "lint": "tsc --noEmit",
-    "kit:studio": "remotion studio src/kit-index.ts",
-    "kit:still": "remotion still src/kit-index.ts",
+    "kit:studio": "remotion studio src/index.ts",
+    "kit:still": "remotion still src/index.ts",
     "prompts": "tsx scripts/gen-asset-prompts.ts",
     "test": "vitest run",
     "test:watch": "vitest"

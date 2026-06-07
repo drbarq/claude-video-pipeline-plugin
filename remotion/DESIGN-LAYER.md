@@ -5,12 +5,16 @@ it is, why it is structured the way it is, and how a theme reaches a component a
 time. It exists so the rationale travels with the code — if you change anything here,
 read this first.
 
-> **Status:** PR #1 — **additive and non-breaking**. The design layer ships *alongside*
-> the existing episode-render path. Nothing in the legacy tree (the 18 components,
-> `Root.tsx`'s existing composition registrations, `EpisodeOverlays.tsx`,
-> `episode-config-schema.ts`, `theme.ts`) was deleted or rewired. Relocating the legacy
-> code and migrating `episode-visualize` onto the design layer is **PR #2** (see the last
-> section).
+> **Status:** **WIRED IN.** The design layer now drives the real episode render path.
+> `EpisodeOverlays` resolves a per-episode theme and wraps its output in `ThemeProvider`;
+> the title / key-term / identity overlays render through the **kit** components (bold,
+> portrait-authored), and `visualize_episode.py` passes `theme-{variant}.json` +
+> resolution into `--props`. The two Remotion entries were unified into one
+> (`src/index.ts` → `Root`), the `node:fs` bundle bug is fixed (see §4), and the legacy
+> `TextureLayer` film aesthetic is now opt-in via the `texture` config flag. The legacy
+> `src/theme.ts` still exists (springs/easings live there), but the 16 overlay components
+> read colour/typography through `useTheme()`/`useFonts()`, not a static import. What
+> remains (full legacy-component removal, a manifest router) is tracked in §5.
 
 ---
 
@@ -185,53 +189,67 @@ folders. The rule: any **Studio composition id** for a kit component MUST be pre
   into `Kit-engineer`, `Kit-industrial-developer`, `Kit-apple-vercel`, `Kit-blade-runner`,
   `Kit-notion-ish`, so all five themes are scrubbable side-by-side in Studio.
 
-Both surfaces are **portrait 1080×1920**, deliberately decoupled from the pipeline's
-`loadResolution()` (1920×1080). The kit is authored portrait; PR #1 proves it renders
-legibly across themes. Landscape / resolution integration is PR #2's explicit layout pass.
+Both surfaces are **portrait 1080×1920** — which is now also the pipeline default
+(`pipeline.config.json` ships `1080×1920` + `crop:"center"`). The render canvas resolution
+flows in per-render via `props.resolution` (from `render.resolution`), so the kit and the
+episode overlays share one aspect. Landscape is still possible (set the config back and the
+crop-to-aspect render handles it), but the kit is authored portrait-first.
 
-> **Why a separate entry (not added to `Root.tsx`).** `src/Root.tsx` imports `node:fs` /
-> `node:path` at module top level (`loadResolution()` reads `pipeline.config.json`). A
-> `node:` import cannot resolve in Remotion's browser bundle — `npx remotion compositions
-> src/index.ts` fails with `UnhandledSchemeError` **on `main` today**, before this PR.
-> Registering the kit inside `Root.tsx` would inherit that break (and require a webpack
-> override that stubs `fs:false`, permanently forcing the 1920×1080 *landscape* default —
-> wrong for the portrait kit). Instead the kit gets its **own** entry `src/kit-index.ts`
-> → `KitRoot.tsx`, whose module graph contains no `node:`, so it bundles cleanly with
-> **no `remotion.config.ts` override**. `src/index.ts` → `Root.tsx` and
-> `remotion.config.ts` are left **byte-identical to `main`** — the episode path is wholly
-> untouched. (Remotion allows one `registerRoot` per entry/bundle; two entries = two
-> independent roots.) Fixing the `node:fs` bundle bug — move resolution into
-> `calculateMetadata` (which runs in Node, where `fs` works), then unify the two entries —
-> is **PR #2**.
+> **The `node:fs` bundle bug — and the real fix (resolved).** Historically `src/Root.tsx`
+> imported `node:fs` / `node:path` at module top level (`loadResolution()` read
+> `pipeline.config.json`). A `node:` import cannot resolve in Remotion's browser bundle, so
+> `npx remotion compositions src/index.ts` failed with `UnhandledSchemeError`. The kit
+> briefly lived in its own entry (`src/kit-index.ts` → `KitRoot.tsx`) to sidestep it.
+>
+> **The fix is NOT what was originally planned.** Moving `loadResolution()` *into*
+> `calculateMetadata` does **not** help: in Remotion 4.0.290 `calculateMetadata` runs in
+> the **browser bundle** (headless Chromium via `window.remotion_calculateComposition`),
+> not in Node — verified against `node_modules/remotion/dist/cjs/Composition.d.ts`. A
+> static `node:fs` import breaks webpack *parsing* regardless of where it's called. The
+> actual fix: **delete the `node:` imports entirely** and pass resolution in via `--props`
+> (the same mechanism `EpisodeOverlays` already uses for its config). `calculateMetadata`
+> *can* return `width`/`height` (`CalcMetadataReturnType` allows them), so each composition
+> reads `props.resolution` with a literal portrait fallback. With no `node:` import, the
+> two entries were unified — `KitPreview` + the `kit-themes` Folder now live in `Root`, and
+> `src/kit-index.ts` / `KitRoot.tsx` were deleted. `remotion.config.ts` still has **no
+> webpack override**.
 
 ---
 
-## 5. PR #2 — episode-visualize migration + legacy removal
+## 5. What's done, and what still remains
 
-PR #1 stops at the design layer + its proof. The following are **explicitly deferred** to
-PR #2 and must not be done here:
+**Done (the wiring):**
 
-- **Fix the `node:fs` bundle bug + unify entries.** Move `loadResolution()` out of
-  `Root.tsx` module scope into per-composition `calculateMetadata` (runs in Node, where
-  `fs` works), so `src/index.ts` bundles. Then fold `KitRoot` into the single `Root` and
-  drop the separate `src/kit-index.ts` entry.
-- **Migrate `episode-visualize` onto the design layer.** Wire the per-episode `theme.json`
-  into the `EpisodeOverlays` render path so real episodes render through theme-aware
-  components, and have the `episode-theme` skill feed that path.
-- **Landscape / resolution layout pass.** Reflow the portrait-authored kit to the
-  pipeline's `loadResolution()` aspect ratio.
-- **Remove / relocate the legacy tree.** Delete or fold the 18 legacy components, the
-  legacy `theme.ts`, and the collision-causing duplicates once the kit covers their roles.
-- **Unify the duplicated token sets.** The 4 remstyle themes exist in **two** places:
-  `src/themes/presets/*` (what the renderer reads) and `designs/*/theme.ts` (what the
-  asset-prompt generator reads). They are currently *copies* — editing one will not reach
-  the other (the exact drift trap to avoid). Pick one canonical source. Note `engineer`
-  exists only as a preset, so `npm run prompts -- engineer` is not yet available; the
-  generator only knows the 4 themes under `designs/`.
-- **Port the remaining routing infra (optional).** The lab's `OverlayManager` /
-  manifest-driven router / `Timeline` are **not** in PR #1 — `KitPreview` sequences the
-  kit components directly (see `src/kit/preview-data.ts`). Bring them over only if
-  `episode-visualize` needs a manifest router beyond `KitPreview`.
+- **`node:fs` bundle bug fixed + entries unified.** `node:` imports removed from
+  `Root.tsx`; resolution flows via `--props` and each composition's `calculateMetadata`.
+  `KitPreview` + the `kit-themes` Folder folded into `Root`; `src/kit-index.ts` and
+  `KitRoot.tsx` deleted. `npx remotion compositions src/index.ts` bundles with no override.
+- **`episode-visualize` migrated onto the design layer.** `visualize_episode.py` reads
+  `episodes/{ep}/renders/theme-{variant}.json` (`{themeId}` or `{theme}`) and inlines it,
+  plus `render.resolution`, into the `EpisodeOverlays` `--props`. `EpisodeOverlays`
+  resolves the theme (KitPreview's precedence) and wraps its output in `ThemeProvider`.
+- **Overlays render through the kit.** `EpisodeOverlays` now renders the **kit** `LowerThird`
+  (title + identity) and kit `KeyTermChip` instead of the small legacy chips. The remaining
+  legacy components (ladder, schematic, etc.) read theme via `useTheme()`/`useFonts()`.
+- **Vertical is the default.** `pipeline.config.json` ships `1080×1920` + `crop:"center"`;
+  `render_episode.py` crops-to-aspect and `visualize_episode.py` scales the overlay master
+  to the source's real dimensions (no more hardcoded 1920×1080).
+- **`TextureLayer` is opt-in.** The engineer film aesthetic (vignette + grain + accent
+  register strip) is gated behind `config.texture` (default `false`).
+
+**Still remaining (not blocking):**
+
+- **Remove / relocate the legacy tree.** The legacy components and `src/theme.ts` still
+  exist (springs/easings + the components not yet replaced by kit equivalents). Fold or
+  delete them once the kit covers every role.
+- **Unify the duplicated token sets.** The 4 remstyle themes live in **two** places:
+  `src/themes/presets/*` (renderer) and `designs/*/theme.ts` (asset-prompt generator) —
+  currently *copies* (a drift trap). Pick one canonical source. (`engineer` exists only as
+  a preset, so `npm run prompts -- engineer` is unavailable; the generator only knows the
+  4 themes under `designs/`.)
+- **Manifest router (optional).** The lab's `OverlayManager` / manifest-driven router /
+  `Timeline` are not here — `EpisodeOverlays` walks the config directly. Bring them over
+  only if an episode needs routing beyond the current config schema.
 
 > **Shipped in PR #1 and working** (corrected): `scripts/gen-asset-prompts.ts` + the
 > `designs/` preset catalog + `src/specs/E0X-manifest.json`. `npm run prompts --

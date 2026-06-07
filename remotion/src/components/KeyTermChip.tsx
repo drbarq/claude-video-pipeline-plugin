@@ -7,16 +7,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { colors, fonts, sizes, springs as springConf } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500"],
-});
-const { fontFamily: monoFamily } = loadJetBrainsMono("normal", {
-  weights: ["500", "600"],
-});
+import { springs as springConf } from "../theme";
+import { useFonts, useTheme } from "../themes/context";
+import { onSurface, onSurfaceMuted } from "../themes/contrast";
 
 export const keyTermChipSchema = z.object({
   term: z.string(),
@@ -50,6 +43,8 @@ export const KeyTermChip: React.FC<KeyTermChipProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   // Entrance: spring drives scale + clip-path wipe
   const enter = spring({
@@ -111,24 +106,24 @@ export const KeyTermChip: React.FC<KeyTermChipProps> = ({
           transformOrigin: isRight ? "right top" : "left top",
           opacity,
           clipPath,
-          backgroundColor: colors.surface,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.surface,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 8,
           padding: "22px 28px",
           minWidth: 360,
           maxWidth: 720,
           width: "max-content",
-          fontFamily: `${interFamily}, ${fonts.sans}`,
+          fontFamily: fonts.sans,
           // Drop shadow that casts on video below
           filter: "drop-shadow(0 16px 30px rgba(0, 0, 0, 0.55)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6))",
         }}
       >
         <div
           style={{
-            fontFamily: `${monoFamily}, ${fonts.mono}`,
-            fontSize: sizes.monoChip,
+            fontFamily: fonts.mono,
+            fontSize: 22,
             fontWeight: 600,
-            color: colors.fg,
+            color: onSurface(theme),
             marginBottom: 10,
             letterSpacing: 0,
             whiteSpace: "nowrap",
@@ -140,9 +135,9 @@ export const KeyTermChip: React.FC<KeyTermChipProps> = ({
               style={{
                 display: "inline-block",
                 width: 9,
-                height: sizes.monoChip,
+                height: 22,
                 marginLeft: 2,
-                backgroundColor: colors.accent,
+                backgroundColor: theme.palette.accent,
                 verticalAlign: "text-top",
               }}
             />
@@ -153,7 +148,7 @@ export const KeyTermChip: React.FC<KeyTermChipProps> = ({
             fontSize: 18,
             lineHeight: 1.4,
             fontWeight: 400,
-            color: colors.fgMuted,
+            color: onSurfaceMuted(theme),
             opacity: defIn,
             transform: `translateY(${(1 - defIn) * 6}px)`,
           }}

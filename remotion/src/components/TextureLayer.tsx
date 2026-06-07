@@ -5,6 +5,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { colors, easings, texture } from "../theme";
+import { useTheme } from "../themes/context";
 
 export interface TextureLayerProps {
   // Each window is in frames — strip is suppressed during these spans.
@@ -19,6 +20,7 @@ export const TextureLayer: React.FC<TextureLayerProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const theme = useTheme();
 
   // Sledgehammer suppression: strip is fully invisible during a window,
   // with a 200ms ease-in before the window and ease-out after.
@@ -111,7 +113,7 @@ export const TextureLayer: React.FC<TextureLayerProps> = ({
           left: 0,
           width: width,
           height: stripH,
-          backgroundColor: colors.registerStripAmber,
+          backgroundColor: theme.palette.accent,
           opacity: stripOpacity,
         }}
       />

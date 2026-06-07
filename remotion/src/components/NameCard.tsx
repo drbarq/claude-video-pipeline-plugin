@@ -5,7 +5,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { colors, fonts, sizes, springs as springConf } from "../theme";
+import { springs as springConf } from "../theme";
+import { useFonts, useTheme } from "../themes/context";
+import { onSurface, onSurfaceMuted } from "../themes/contrast";
 
 export interface NameCardProps {
   name: string;
@@ -32,6 +34,11 @@ export const NameCard: React.FC<NameCardProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
+
+  const textPrimary = onSurface(theme);
+  const textMuted = onSurfaceMuted(theme);
 
   const enter = spring({
     frame,
@@ -90,8 +97,8 @@ export const NameCard: React.FC<NameCardProps> = ({
             flexDirection: "column",
             gap: 10,
             padding: "22px 30px 24px 30px",
-            backgroundColor: "rgba(14, 16, 20, 0.92)",
-            border: `1px solid ${colors.border}`,
+            backgroundColor: theme.palette.surface,
+            border: `1px solid ${theme.palette.border}`,
             borderRadius: 14,
             minWidth: 460,
             backdropFilter: "blur(6px)",
@@ -102,7 +109,7 @@ export const NameCard: React.FC<NameCardProps> = ({
             style={{
               height: 2,
               width: 64,
-              backgroundColor: colors.accent,
+              backgroundColor: theme.palette.accent,
               transform: `scaleX(${ruleScale}) translateZ(0)`,
               transformOrigin: "left center",
               marginBottom: 4,
@@ -115,7 +122,7 @@ export const NameCard: React.FC<NameCardProps> = ({
               fontWeight: 700,
               fontSize: 44,
               lineHeight: 1.05,
-              color: colors.fg,
+              color: textPrimary,
               letterSpacing: -0.6,
             }}
           >
@@ -127,7 +134,7 @@ export const NameCard: React.FC<NameCardProps> = ({
               fontFamily: fonts.mono,
               fontWeight: 500,
               fontSize: 18,
-              color: colors.fgMuted,
+              color: textMuted,
               letterSpacing: 0.4,
               marginBottom: 8,
             }}
@@ -146,7 +153,13 @@ export const NameCard: React.FC<NameCardProps> = ({
             }}
           >
             {linePairs.map((p) => (
-              <FragRow key={p.label} label={p.label} value={p.value} />
+              <FragRow
+                key={p.label}
+                label={p.label}
+                value={p.value}
+                labelColor={textMuted}
+                valueColor={textPrimary}
+              />
             ))}
           </div>
         </div>
@@ -155,11 +168,18 @@ export const NameCard: React.FC<NameCardProps> = ({
   );
 };
 
-const FragRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+const FragRow: React.FC<{
+  label: string;
+  value: string;
+  labelColor: string;
+  valueColor: string;
+}> = ({ label, value, labelColor, valueColor }) => (
   <>
     <span
       style={{
-        color: colors.fgDim,
+        // orphan token: colors.fgDim -> theme.palette.fgMuted, resolved as
+        // onSurfaceMuted by the parent (label sits on the surface plate).
+        color: labelColor,
         letterSpacing: 1.2,
         textAlign: "right",
         alignSelf: "center",
@@ -167,6 +187,6 @@ const FragRow: React.FC<{ label: string; value: string }> = ({ label, value }) =
     >
       {label}
     </span>
-    <span style={{ color: colors.fg, alignSelf: "center" }}>{value}</span>
+    <span style={{ color: valueColor, alignSelf: "center" }}>{value}</span>
   </>
 );

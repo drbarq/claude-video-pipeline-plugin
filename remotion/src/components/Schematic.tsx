@@ -7,13 +7,17 @@ import {
   useVideoConfig,
 } from "remotion";
 import { noise2D } from "@remotion/noise";
-import { colors, easings, springs as springConf } from "../theme";
+import { easings, springs as springConf } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onBg, onBgMuted } from "../themes/contrast";
 
 // PIP version: right-half side panel ~46% width. The presenter stays visible on the left.
 // Inside the panel: a faint amber grid, depth-shaded padlock + key floats in.
 export const Schematic: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, width: vw, height: vh } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   // Panel geometry — right half, with margins
   const panelW = Math.round(vw * 0.46);
@@ -22,6 +26,14 @@ export const Schematic: React.FC = () => {
   const panelY = (vh - panelH) / 2 - 30;
   const panelCx = panelX + panelW / 2;
   const panelCy = panelY + panelH / 2 + 10;
+
+  // Portrait fit: the lock+key graphic (padlock body + the key's float-in, which
+  // reaches ~388px right of panel center) was tuned for the ~883px landscape panel
+  // (1920*0.46). On the 497px portrait panel it overflows the overflow:hidden clip
+  // and the hero "key inserts" moment gets cropped. Scale the whole content group
+  // proportionally to panel width, clamped to 1 so landscape stays byte-identical.
+  const LANDSCAPE_PANEL_W = Math.round(1920 * 0.46);
+  const contentScale = Math.min(1, panelW / LANDSCAPE_PANEL_W);
 
   // Panel entrance — spring on scale + clip wipe
   const panelIn = spring({
@@ -128,7 +140,8 @@ export const Schematic: React.FC = () => {
   const keyholeCy = bodyY + bodyH / 2 - 2;
   const keyholeR = 14;
   const keyholeSlotH = 36;
-  const accentMix = interpolateColors(pulse, [0, 1], [colors.fg, colors.accent]);
+  const fg = onBg(theme);
+  const accentMix = interpolateColors(pulse, [0, 1], [fg, theme.palette.accent]);
 
   // Panel scale + clip
   const scale = 0.94 + 0.06 * panelIn * (1 - panelOut * 0.06);
@@ -149,8 +162,8 @@ export const Schematic: React.FC = () => {
           transform: `scale(${scale})`,
           transformOrigin: "right center",
           clipPath: `inset(${wipeOut}% 0 0 ${wipeIn}%)`,
-          backgroundColor: colors.bg,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.bg,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 10,
           overflow: "hidden",
           filter:
@@ -172,7 +185,7 @@ export const Schematic: React.FC = () => {
               height="60"
               patternUnits="userSpaceOnUse"
             >
-              <path d="M 60 0 L 0 0 0 60" fill="none" stroke={colors.accent} strokeWidth="1" />
+              <path d="M 60 0 L 0 0 0 60" fill="none" stroke={theme.palette.accent} strokeWidth="1" />
             </pattern>
             <linearGradient id="bodyFace" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#3A3F47" />
@@ -203,7 +216,7 @@ export const Schematic: React.FC = () => {
 
           <g
             style={{
-              transform: `translateY(${idleY}px) rotate(${idleR}deg)`,
+              transform: `translateY(${idleY}px) rotate(${idleR}deg) scale(${contentScale})`,
               transformOrigin: `${panelCx}px ${panelCy}px`,
             }}
           >
@@ -230,7 +243,7 @@ export const Schematic: React.FC = () => {
             <path
               d={shackleD}
               fill="none"
-              stroke={colors.fg}
+              stroke={fg}
               strokeWidth={1.2 * shackleSpring}
               strokeLinecap="round"
               opacity={0.45 * shackleSpring}
@@ -254,7 +267,7 @@ export const Schematic: React.FC = () => {
             />
             <path
               d={`M ${bodyX + bodyR} ${bodyY + 1} H ${bodyX + bodyW - bodyR}`}
-              stroke={colors.fg}
+              stroke={fg}
               strokeWidth={1.2}
               opacity={0.4 * bodySpring}
               strokeLinecap="round"
@@ -296,12 +309,12 @@ export const Schematic: React.FC = () => {
                     opacity={trailOpacity}
                     style={{ filter: `blur(${4 + i * 4}px)` }}
                   >
-                    <KeyShape />
+                    <KeyShape fg={fg} />
                   </g>
                 );
               })}
             <g transform={`translate(${keyX} ${panelCy + 10})`} opacity={keyOpacity}>
-              <KeyShape />
+              <KeyShape fg={fg} />
             </g>
           </g>
 
@@ -309,8 +322,8 @@ export const Schematic: React.FC = () => {
           <text
             x={panelX + 24}
             y={panelY + 30}
-            fill={colors.fgMuted}
-            fontFamily="Inter, sans-serif"
+            fill={onBgMuted(theme)}
+            fontFamily={fonts.sans}
             fontSize={13}
             fontWeight={500}
             letterSpacing="3"
@@ -324,7 +337,7 @@ export const Schematic: React.FC = () => {
 };
 
 // Key as a reusable SVG fragment — bow, shaft, two teeth.
-const KeyShape: React.FC = () => {
+const KeyShape: React.FC<{ fg: string }> = ({ fg }) => {
   const shaftLen = 120;
   const bowR = 32;
   return (
@@ -334,7 +347,7 @@ const KeyShape: React.FC = () => {
         cy={0}
         r={bowR}
         fill="#1A1D22"
-        stroke={colors.fg}
+        stroke={fg}
         strokeWidth={2}
       />
       <circle
@@ -342,14 +355,14 @@ const KeyShape: React.FC = () => {
         cy={0}
         r={bowR - 11}
         fill="none"
-        stroke={colors.fg}
+        stroke={fg}
         strokeWidth={1.2}
         opacity={0.6}
       />
-      <path d={`M 0 0 L ${shaftLen} 0`} stroke={colors.fg} strokeWidth={2.5} strokeLinecap="round" />
+      <path d={`M 0 0 L ${shaftLen} 0`} stroke={fg} strokeWidth={2.5} strokeLinecap="round" />
       <path
         d={`M 18 0 L 18 12 M 48 0 L 48 12`}
-        stroke={colors.fg}
+        stroke={fg}
         strokeWidth={2.5}
         strokeLinecap="round"
       />

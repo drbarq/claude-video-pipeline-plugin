@@ -1,20 +1,15 @@
 import {
   AbsoluteFill,
-  interpolate,
   spring,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { colors, easings, fonts, springs as springConf } from "../theme";
+import { springs as springConf } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onSurface, onSurfaceMuted, onBg, onBgMuted } from "../themes/contrast";
 
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500", "600"],
-});
-const { fontFamily: monoFamily } = loadJetBrainsMono("normal", {
-  weights: ["500"],
-});
+// no semantic warn token in VideoTheme; static red for the Deny affordance
+const WARN = "#E5484D";
 
 export interface PermissionDialogTakeoverProps {
   subject?: string;
@@ -26,7 +21,9 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
   subject = "Google Drive",
 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames, width: vw, height: vh } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   const cardIn = spring({
     frame,
@@ -49,24 +46,28 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
       label: "Always allow",
       desc: "Claude won't ask again for this app.",
       key: "A",
-      color: colors.accent,
+      color: theme.palette.accent,
     },
     {
       label: "Once",
       desc: "One-time grant. Resets on next request.",
       key: "O",
-      color: colors.fg,
+      color: onBg(theme),
     },
     {
       label: "Deny",
       desc: "Refuse this request and keep refusing.",
       key: "D",
-      color: colors.warn,
+      color: WARN,
     },
   ];
 
-  // Card geometry — lower-right corner
-  const cardW = 720;
+  // Card geometry — lower-right corner PIP. Portrait conversion: the original
+  // 720px width was ~37.5% of a 1920 landscape canvas; on the 1080 portrait
+  // canvas that proportion is ~480px, preserving the "floats lower-right" PIP
+  // footprint instead of ballooning to ~67% of frame width over the presenter.
+  // Edge insets (right/bottom) are unchanged — they already corner-anchor cleanly.
+  const cardW = 480;
   const cardRight = 84;
   const cardBottom = 148;
 
@@ -81,11 +82,11 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
           opacity,
           transform: `scale(${scale})`,
           transformOrigin: "right bottom",
-          backgroundColor: colors.surface,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.surface,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 10,
           padding: "22px 28px",
-          fontFamily: `${interFamily}, ${fonts.sans}`,
+          fontFamily: fonts.sans,
           filter:
             "drop-shadow(0 24px 48px rgba(0,0,0,0.65)) drop-shadow(0 4px 8px rgba(0,0,0,0.6))",
         }}
@@ -94,7 +95,7 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
         <div
           style={{
             fontSize: 13,
-            color: colors.fgMuted,
+            color: onSurfaceMuted(theme),
             letterSpacing: 3,
             textTransform: "uppercase",
             marginBottom: 6,
@@ -106,12 +107,12 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
           style={{
             fontSize: 24,
             fontWeight: 600,
-            color: colors.fg,
+            color: onSurface(theme),
             marginBottom: 18,
             lineHeight: 1.2,
           }}
         >
-          Claude wants to access <span style={{ color: colors.accent }}>{subject}</span>
+          Claude wants to access <span style={{ color: theme.palette.accent }}>{subject}</span>
         </div>
 
         {/* Option rows with stagger */}
@@ -132,7 +133,7 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
                   alignItems: "center",
                   gap: 18,
                   padding: "12px 16px",
-                  backgroundColor: colors.bg,
+                  backgroundColor: theme.palette.bg,
                   borderLeft: `2px solid ${r.color}`,
                   borderRadius: 6,
                   opacity: rowSpring,
@@ -145,7 +146,7 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
                     style={{
                       fontSize: 18,
                       fontWeight: 600,
-                      color: colors.fg,
+                      color: onBg(theme),
                       marginBottom: 3,
                     }}
                   >
@@ -154,7 +155,7 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
                   <div
                     style={{
                       fontSize: 13,
-                      color: colors.fgMuted,
+                      color: onBgMuted(theme),
                       fontWeight: 400,
                     }}
                   >
@@ -163,7 +164,7 @@ export const PermissionDialogTakeover: React.FC<PermissionDialogTakeoverProps> =
                 </div>
                 <div
                   style={{
-                    fontFamily: `${monoFamily}, ${fonts.mono}`,
+                    fontFamily: fonts.mono,
                     fontSize: 17,
                     fontWeight: 500,
                     color: r.color,

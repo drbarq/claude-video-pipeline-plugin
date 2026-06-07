@@ -4,16 +4,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { colors, easings, fonts } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500"],
-});
-const { fontFamily: monoFamily } = loadJetBrainsMono("normal", {
-  weights: ["500"],
-});
+import { easings } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onBg } from "../themes/contrast";
 
 // The hub-and-spokes closer.
 //   Claude as the soft-glowing center node, satellite nodes connected by
@@ -31,6 +24,8 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   // Anchor in right half of frame.
   const cx = width * 0.7;
@@ -92,7 +87,7 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
                 y1={cy}
                 x2={sx}
                 y2={sy}
-                stroke={colors.border}
+                stroke={theme.palette.border}
                 strokeWidth={1.5}
                 opacity={0.7}
               />
@@ -114,7 +109,7 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
                     cx={px}
                     cy={py}
                     r={3.5}
-                    fill={colors.accent}
+                    fill={theme.palette.accent}
                     opacity={0.85}
                   />
                 );
@@ -125,8 +120,8 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
                 cx={sx}
                 cy={sy}
                 r={9}
-                fill={colors.surface}
-                stroke={colors.fg}
+                fill={theme.palette.surface}
+                stroke={onBg(theme)}
                 strokeWidth={2}
               />
 
@@ -141,8 +136,8 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
                       ? 6
                       : Math.sin(sat.angle) * 22 + 6)
                 }
-                fill={colors.fg}
-                fontFamily={interFamily}
+                fill={onBg(theme)}
+                fontFamily={fonts.sans}
                 fontSize={20}
                 fontWeight={500}
                 textAnchor={
@@ -162,25 +157,25 @@ export const NetworkClosure: React.FC<NetworkClosureProps> = ({
         {/* Center node — Claude (with glow) */}
         <defs>
           <radialGradient id="claudeGlow">
-            <stop offset="0%" stopColor={colors.accent} stopOpacity="0.45" />
-            <stop offset="100%" stopColor={colors.accent} stopOpacity="0" />
+            <stop offset="0%" stopColor={theme.palette.accent} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={theme.palette.accent} stopOpacity="0" />
           </radialGradient>
         </defs>
         <circle cx={cx} cy={cy} r={64} fill="url(#claudeGlow)" />
-        <circle cx={cx} cy={cy} r={18} fill={colors.accent} />
+        <circle cx={cx} cy={cy} r={18} fill={theme.palette.accent} />
         <circle
           cx={cx}
           cy={cy}
           r={18}
           fill="none"
-          stroke={colors.fg}
+          stroke={onBg(theme)}
           strokeWidth={2}
         />
         <text
           x={cx}
           y={cy + 50}
-          fill={colors.fg}
-          fontFamily={monoFamily}
+          fill={onBg(theme)}
+          fontFamily={fonts.mono}
           fontSize={18}
           fontWeight={500}
           textAnchor="middle"

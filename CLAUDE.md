@@ -60,6 +60,7 @@ Pipeline skills (run inside this Claude Code session):
 - `episode-refine` — second-pass editorial review against the script
 - `episode-visualize` — Remotion overlay graphics composited onto the refined cut. **Always `--step preview` to iterate; `--step render` is the expensive last step.**
 - `episode-compress` — HEVC delivery copy
+- `episode-clean` — reclaim disk: delete regenerable intermediates (segments, rough cuts, overlay masters, staged assets), keep configs + transcripts + final. `--dry-run` to preview.
 
 Drafting helpers: `writing-style`, `stop-slop`. Optional audio companion: `notebooklm`.
 

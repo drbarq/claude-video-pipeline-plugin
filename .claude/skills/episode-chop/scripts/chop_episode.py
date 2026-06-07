@@ -66,14 +66,25 @@ def discover_takes(episode: str, session: dict) -> list[Path]:
 
 
 def load_transcript(episode: str, take_path: Path) -> dict | None:
-    """Load the JSON transcript for a take. Returns None if missing."""
-    tp = PROJECT_ROOT / "episodes" / episode / "transcripts" / f"{take_path.stem}-transcript.json"
-    if not tp.exists():
-        return None
-    try:
-        return json.loads(tp.read_text())
-    except json.JSONDecodeError:
-        return None
+    """Load the JSON transcript for a take. Returns None if missing.
+
+    Per-take transcripts are named `{take-stem}-transcript.json` (multi-take).
+    A single-take episode is written by episode-transcribe under the friendlier
+    `{episode}-transcript.json` name instead, so fall back to that when the
+    per-take file is absent — otherwise one-clip episodes never chop.
+    """
+    tdir = PROJECT_ROOT / "episodes" / episode / "transcripts"
+    candidates = [
+        tdir / f"{take_path.stem}-transcript.json",
+        tdir / f"{episode}-transcript.json",
+    ]
+    for tp in candidates:
+        if tp.exists():
+            try:
+                return json.loads(tp.read_text())
+            except json.JSONDecodeError:
+                return None
+    return None
 
 
 def extract_script_spoken(episode: str) -> tuple[Path | None, list[dict]]:

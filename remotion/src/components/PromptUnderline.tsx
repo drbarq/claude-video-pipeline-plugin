@@ -4,7 +4,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { colors, easings } from "../theme";
+import { easings } from "../theme";
+import { useTheme } from "../themes/context";
 
 export interface PromptUnderlineProps {
   // Underline coords on the 1920x1080 design canvas, anchored to the on-screen
@@ -23,6 +24,7 @@ export const PromptUnderline: React.FC<PromptUnderlineProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
 
   const draw = interpolate(frame, [0, fps * 0.3], [0, 1], {
     easing: easings.draw,
@@ -54,7 +56,7 @@ export const PromptUnderline: React.FC<PromptUnderlineProps> = ({
           y1={y}
           x2={x + lineW}
           y2={y}
-          stroke={colors.accent}
+          stroke={theme.palette.accent}
           strokeWidth={3}
           strokeLinecap="round"
           pathLength={1}

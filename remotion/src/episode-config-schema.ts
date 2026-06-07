@@ -149,7 +149,11 @@ export const episodeConfigSchema = z.object({
   floating_videos: z.array(floatingVideoConfigSchema).optional(),
   name_card: nameCardConfigSchema.optional(),
 
-  // Texture coordination
+  // Engineer-documentary film texture (vignette + grain + accent register strip).
+  // Opt-in — default OFF for a clean, flat look. Set true for the legacy aesthetic.
+  texture: z.boolean().default(false),
+
+  // Texture coordination (only used when `texture` is true)
   sledgehammer_windows: z.array(windowSchema).optional(),
   chip_fire_seconds: z.array(z.number()).optional(),
 });

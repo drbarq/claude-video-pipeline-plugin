@@ -6,16 +6,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { colors, fonts, springs as springConf } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500", "600", "800"],
-});
-const { fontFamily: monoFamily } = loadJetBrainsMono("normal", {
-  weights: ["500", "600"],
-});
+import { springs as springConf } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onBg, onBgMuted, onSurfaceMuted } from "../themes/contrast";
 
 export interface PermissionLadderProps {
   rungs?: Array<{ label: string; sub?: string; active?: boolean }>;
@@ -38,6 +31,10 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
 
   const frame = useCurrentFrame();
   const { fps, durationInFrames, width: vw, height: vh } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
+  const fg = onBg(theme);
+  const fgMuted = onBgMuted(theme);
 
   // Side-panel geometry — mirror the Schematic so the register stays consistent.
   const panelW = Math.round(vw * 0.46);
@@ -116,8 +113,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
           opacity: panelOpacity,
           transform: `scale(${panelScale})`,
           transformOrigin: "right center",
-          backgroundColor: colors.bg,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.bg,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 10,
           overflow: "hidden",
           filter:
@@ -130,9 +127,9 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
             position: "absolute",
             left: 32,
             top: 30,
-            fontFamily: `${interFamily}, ${fonts.sans}`,
+            fontFamily: fonts.sans,
             fontSize: 13,
-            color: colors.fgMuted,
+            color: fgMuted,
             fontWeight: 500,
             letterSpacing: 3,
             textTransform: "uppercase",
@@ -149,9 +146,9 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
             right: 0,
             bottom: 28,
             textAlign: "center",
-            fontFamily: `${interFamily}, ${fonts.sans}`,
+            fontFamily: fonts.sans,
             fontSize: 13,
-            color: colors.fgMuted,
+            color: fgMuted,
             fontWeight: 500,
             letterSpacing: 4,
           }}
@@ -223,7 +220,7 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                   y1={railTopY - 2}
                   x2={rx - 2}
                   y2={railTopY - 2 + dashLen}
-                  stroke={colors.fg}
+                  stroke={fg}
                   strokeWidth={1.2}
                   strokeLinecap="round"
                   opacity={0.4}
@@ -240,8 +237,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
             const w = (railRightX - railLeftX) * s;
             const isActive = !!rung.active;
             const strokeColor = isActive
-              ? interpolateColors(activeMix, [0, 1], [colors.fg, colors.accent])
-              : colors.fg;
+              ? interpolateColors(activeMix, [0, 1], [fg, theme.palette.accent])
+              : fg;
             const opacity = isActive ? 1 : 0.4 + 0.05 * s;
             const scaleBump = isActive ? 1 + 0.08 * activate : 1;
 
@@ -281,7 +278,7 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                   y1={y - 2}
                   x2={railLeftX + w}
                   y2={y - 2}
-                  stroke={colors.fg}
+                  stroke={fg}
                   strokeWidth={1.2}
                   strokeLinecap="round"
                   opacity={0.35}
@@ -291,8 +288,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                   cx={railLeftX - 50}
                   cy={y}
                   r={26}
-                  fill={isActive ? colors.accent : colors.surface}
-                  stroke={isActive ? colors.accent : colors.border}
+                  fill={isActive ? theme.palette.accent : theme.palette.surface}
+                  stroke={isActive ? theme.palette.accent : theme.palette.border}
                   strokeWidth={1.5}
                   opacity={s}
                   filter={isActive && activeMix > 0.4 ? "url(#ladderGlow)" : undefined}
@@ -300,8 +297,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                 <text
                   x={railLeftX - 50}
                   y={y + 9}
-                  fill={isActive ? colors.bg : colors.fgMuted}
-                  fontFamily={monoFamily}
+                  fill={isActive ? theme.palette.bg : onSurfaceMuted(theme)}
+                  fontFamily={fonts.mono}
                   fontSize={22}
                   fontWeight={600}
                   textAnchor="middle"
@@ -317,8 +314,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                 <text
                   x={railRightX + 40}
                   y={y - 6}
-                  fill={isActive ? colors.fg : colors.fgMuted}
-                  fontFamily={interFamily}
+                  fill={isActive ? fg : fgMuted}
+                  fontFamily={fonts.sans}
                   fontSize={36}
                   fontWeight={600}
                   opacity={s}
@@ -329,8 +326,8 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                   <text
                     x={railRightX + 40}
                     y={y + 28}
-                    fill={colors.fgDim}
-                    fontFamily={interFamily}
+                    fill={theme.palette.fgMuted}
+                    fontFamily={fonts.sans}
                     fontSize={18}
                     fontWeight={400}
                     opacity={s * 0.9}
@@ -349,14 +346,14 @@ export const PermissionLadder: React.FC<PermissionLadderProps> = ({
                       height={22}
                       rx={3}
                       fill="none"
-                      stroke={colors.accent}
+                      stroke={theme.palette.accent}
                       strokeWidth={1.5}
                     />
                     <text
                       x={railRightX + 76}
                       y={y + 60}
-                      fill={colors.accent}
-                      fontFamily={monoFamily}
+                      fill={theme.palette.accent}
+                      fontFamily={fonts.mono}
                       fontSize={13}
                       fontWeight={600}
                       letterSpacing={2}

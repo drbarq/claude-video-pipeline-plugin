@@ -5,13 +5,18 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion render",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "kit:studio": "remotion studio src/index.ts",
+    "kit:still": "remotion still src/index.ts",
+    "prompts": "tsx scripts/gen-asset-prompts.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",
-    "@remotion/google-fonts": "^4.0.290",
-    "@remotion/noise": "^4.0.290",
-    "@remotion/paths": "^4.0.290",
+    "@remotion/google-fonts": "4.0.290",
+    "@remotion/noise": "4.0.290",
+    "@remotion/paths": "4.0.290",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "remotion": "4.0.290",
@@ -20,6 +25,8 @@
   "devDependencies": {
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
-    "typescript": "5.5.4"
+    "tsx": "^4.22.4",
+    "typescript": "5.5.4",
+    "vitest": "^2.1.9"
   }
 }

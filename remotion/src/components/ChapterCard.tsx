@@ -6,12 +6,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { colors, easings, fonts, springs as springConf } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["500", "600", "800"],
-});
+import { springs as springConf } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onSurface } from "../themes/contrast";
 
 export const chapterCardSchema = z.object({
   label: z.string(),
@@ -26,6 +23,8 @@ export type ChapterCardProps = z.infer<typeof chapterCardSchema>;
 export const ChapterCard: React.FC<ChapterCardProps> = ({ label }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames, width: vw } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   const enter = spring({
     frame,
@@ -85,12 +84,12 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ label }) => {
           transform: `scale(${scale})`,
           transformOrigin: "left center",
           clipPath: clip,
-          backgroundColor: colors.surface,
-          borderLeft: `3px solid ${colors.accent}`,
+          backgroundColor: theme.palette.surface,
+          borderLeft: `3px solid ${theme.palette.accent}`,
           borderRadius: 8,
           padding: "20px 32px",
           boxSizing: "border-box",
-          fontFamily: `${interFamily}, ${fonts.sans}`,
+          fontFamily: fonts.sans,
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -102,7 +101,7 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ label }) => {
         <div
           style={{
             fontSize: 14,
-            color: colors.accent,
+            color: theme.palette.accent,
             letterSpacing: 4,
             fontWeight: 500,
             textTransform: "uppercase",
@@ -117,7 +116,7 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ label }) => {
             fontSize: labelFontSize,
             fontWeight: 800,
             letterSpacing: labelLetterSpacing,
-            color: colors.fg,
+            color: onSurface(theme),
             textTransform: "uppercase",
             lineHeight: labelLineHeight,
           }}
@@ -149,7 +148,7 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({ label }) => {
             marginTop: 10,
             width: 72 * rule,
             height: 2,
-            backgroundColor: colors.accent,
+            backgroundColor: theme.palette.accent,
           }}
         />
       </div>

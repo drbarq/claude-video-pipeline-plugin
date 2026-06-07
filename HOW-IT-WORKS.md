@@ -6,7 +6,8 @@ The map. Skim before you forget which command does what, or before deleting some
 
 One markdown script → footage (filmed, or existing clips dropped in) → Deepgram transcripts → a cut
 list (editorial decisions, made by Claude) → FFmpeg stitches a rough cut → a refine pass flags
-problems → optional Remotion overlay graphics → HEVC compress for delivery.
+problems → optional Remotion overlay graphics, styled by a swappable **theme** (the design layer —
+see `remotion/DESIGN-LAYER.md`) → HEVC compress for delivery. `episode-clean` reclaims the disk after.
 
 Each stage is its own **skill**. Skills live in `.claude/skills/<name>/` and are invoked by saying
 the trigger phrase to Claude Code in this directory (the `SKILL.md` `description` field is what makes
@@ -26,7 +27,7 @@ reference. Run the **`pipeline-setup`** skill to create it in a fresh project.
 ├── episodes/{episode}/                            ← everything per-episode lives here
 │   ├── session.json                               ← pointer to footage + section roster
 │   ├── transcripts/                               ← Deepgram outputs + cuts.json + cuts.md + review dirs
-│   ├── renders/                                   ← rough → refined → with-overlays + segments + animations
+│   ├── renders/                                   ← rough → refined → with-overlays; animations-{v}.json + theme-{v}.json drive overlays
 │   ├── assets/                                    ← per-episode props
 │   └── b-roll/                                    ← per-episode b-roll
 ├── {variant}-episodes/                            ← delivery copies, HEVC compressed (name from config)
@@ -82,11 +83,15 @@ Each row: trigger phrase → which skill fires → what it reads → what it wri
 | 4 | "Chop E0X" | `episode-chop` | per-take transcripts + script's blockquoted spoken text + section roster | `transcripts/cuts.json` (machine) + `cuts.md` (human review) |
 | 5 | "Render E0X" | `episode-render` | `cuts.json` + the takes + `variants` | `renders/rough-{variant}.mp4` (via `segments/` intermediates) |
 | 6 | "Refine E0X" | `episode-refine` | rough cuts + the locked script | re-transcribes, writes `refinement.md` (DROP / TIGHTEN / CONSIDER / MISSING). When happy, renames `rough-*` → `refined-*`. |
-| 7 | "Visualize E0X" *(optional)* | `episode-visualize` | refined cut + script + `animations-{variant}.json` | overlay master + `refined-{variant}-with-overlays.mp4`. **Use `--step preview` first.** |
+| 7a | "Set the theme for E0X" *(optional)* | `episode-theme` | a preset id or a hand-authored `VideoTheme` | `renders/theme-{variant}.json` (`{themeId}` or inline `{theme}`) — the look the overlays render in |
+| 7b | "Visualize E0X" *(optional)* | `episode-visualize` | refined cut + script + `animations-{variant}.json` + `theme-{variant}.json` | overlay master + `refined-{variant}-with-overlays.mp4`, styled by the theme. **Use `--step preview` first.** |
 | 8 | "Compress E0X" *(optional)* | `episode-compress` | `refined-{variant}-with-overlays.mp4` + `delivery_dir_template` | `{variant}-episodes/{ep}-{slug}.mp4` (HEVC, ~80% smaller) |
+| 9 | "Clean up E0X" *(optional)* | `episode-clean` | the episode's render tree | deletes regenerable intermediates (segments, rough cuts, overlay masters, staged assets); keeps configs + transcripts + final. `--dry-run` to preview. |
 
-Steps 0–6 are the standard pipeline. 7 and 8 are polish. README has the same walkthrough as a quick
-table; `PORTING.md` lists exactly what each skill reads from the config.
+Steps 0–6 are the standard pipeline. 7–8 are polish, 9 is housekeeping. Overlays are styled by the
+**design layer** (themes + a generic component kit) — `remotion/DESIGN-LAYER.md` is the architecture
+doc. README has the same walkthrough as a quick table; `PORTING.md` lists exactly what each skill
+reads from the config.
 
 ### Drop-in (no OBS) path
 

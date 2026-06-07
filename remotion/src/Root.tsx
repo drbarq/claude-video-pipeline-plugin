@@ -1,4 +1,5 @@
-import { Composition } from "remotion";
+import React from "react";
+import { Composition, Folder } from "remotion";
 import { z } from "zod";
 import {
   EpisodeTitle,
@@ -19,34 +20,41 @@ import { TitleCollision, titleCollisionSchema } from "./components/TitleCollisio
 import { ChapterCard, chapterCardSchema } from "./components/ChapterCard";
 import { EpisodeOverlays } from "./EpisodeOverlays";
 import { episodeConfigSchema, type EpisodeConfig } from "./episode-config-schema";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { KitPreview } from "./kit/KitPreview";
+import { themeList, DEFAULT_THEME_ID } from "./themes/registry";
+import { videoThemeSchema, themeIdEnum } from "./themes/schema";
 
 const FPS = 30;
 
-// Resolution comes from pipeline.config.json (render.resolution) at the project
-// root so overlay compositions match the source video's aspect ratio without
-// editing this file. Falls back to 1920x1080 if the config is absent/unreadable.
-// NOTE: switching aspect ratio (e.g. to 1080x1920 vertical) also means re-checking
-// each overlay component's anchor positions — see PORTING.md.
-function loadResolution(): { width: number; height: number } {
-  for (const rel of ["../pipeline.config.json", "../../pipeline.config.json"]) {
-    try {
-      const cfg = JSON.parse(readFileSync(resolve(process.cwd(), rel), "utf8"));
-      const r = cfg?.render?.resolution;
-      if (r?.width && r?.height) return { width: r.width, height: r.height };
-    } catch {
-      // try next candidate
-    }
-  }
-  return { width: 1920, height: 1080 };
-}
+// Literal fallback resolution. The real resolution flows in per-render via
+// props.resolution (visualize_episode.py reads render.resolution from
+// pipeline.config.json and inlines it into --props) and is applied through each
+// composition's calculateMetadata below. Kept as a literal — NOT read from
+// pipeline.config.json via node:fs — because a `node:` import cannot resolve in
+// Remotion's browser bundle (UnhandledSchemeError) and breaks the whole entry.
+const FALLBACK_RES = { width: 1080, height: 1920 } as const;
 
-const { width: WIDTH, height: HEIGHT } = loadResolution();
+// Per-render resolution carried on input props for the standalone compositions.
+type ResolutionProps = { resolution?: { width: number; height: number } };
 
-// Composition prop wrapper — Remotion expects Record<string, unknown>.
+const resolveRes = (props: unknown): { width: number; height: number } => {
+  const r = (props as ResolutionProps)?.resolution;
+  return {
+    width: r?.width ?? FALLBACK_RES.width,
+    height: r?.height ?? FALLBACK_RES.height,
+  };
+};
+
+// EXACT PROP CONTRACT — theme-aware + per-render resolution. Remotion expects
+// Record<string, unknown>; themeId/theme select the look (resolved inside
+// EpisodeOverlays), resolution drives the canvas via calculateMetadata.
 const episodeOverlaysPropsSchema = z.object({
   config: episodeConfigSchema,
+  themeId: themeIdEnum.optional(),
+  theme: videoThemeSchema.optional(),
+  resolution: z
+    .object({ width: z.number(), height: z.number() })
+    .optional(),
 });
 
 // Stub config used for Studio preview when the calling render doesn't pass one.
@@ -55,6 +63,7 @@ const STUB_CONFIG: EpisodeConfig = {
   variant: "main",
   duration_seconds: 30,
   fps: FPS,
+  texture: false,
   title: {
     start: 0,
     duration: 14,
@@ -75,14 +84,15 @@ export const Root = () => {
         component={EpisodeOverlays as unknown as React.FC<Record<string, unknown>>}
         durationInFrames={Math.round(60 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={episodeOverlaysPropsSchema}
         calculateMetadata={({ props }) => {
           const cfg = props.config;
           const f = cfg?.fps ?? FPS;
           const duration = cfg?.duration_seconds ?? 60;
+          const { width, height } = resolveRes(props);
           return {
+            width,
+            height,
             durationInFrames: Math.max(1, Math.round(duration * f)),
             fps: f,
             defaultCodec: "prores" as const,
@@ -91,7 +101,7 @@ export const Root = () => {
             defaultProResProfile: "4444" as const,
           };
         }}
-        defaultProps={{ config: STUB_CONFIG }}
+        defaultProps={{ config: STUB_CONFIG, themeId: DEFAULT_THEME_ID }}
       />
 
       {/* Standalone component compositions — kept for Studio preview and stills. */}
@@ -100,9 +110,8 @@ export const Root = () => {
         component={TitleCollision}
         durationInFrames={Math.round(14 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={titleCollisionSchema}
+        calculateMetadata={({ props }) => resolveRes(props)}
         defaultProps={{
           series: "THE SERIES",
           episode: "E01",
@@ -114,9 +123,8 @@ export const Root = () => {
         component={ChapterCard}
         durationInFrames={Math.round(3.5 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={chapterCardSchema}
+        calculateMetadata={({ props }) => resolveRes(props)}
         defaultProps={{ label: "THE IDEA" }}
       />
       <Composition
@@ -124,10 +132,11 @@ export const Root = () => {
         component={KeyTermChip}
         durationInFrames={Math.round(4 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={keyTermChipSchema}
-        calculateMetadata={calcKeyTermChipMetadata}
+        calculateMetadata={async (ctx) => ({
+          ...(await calcKeyTermChipMetadata(ctx)),
+          ...resolveRes(ctx.props),
+        })}
         defaultProps={{
           term: "example",
           definition: "a one-line definition of the term goes here.",
@@ -142,10 +151,11 @@ export const Root = () => {
         component={EpisodeTitle}
         durationInFrames={Math.round(4.5 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={episodeTitleSchema}
-        calculateMetadata={calcEpisodeTitleMetadata}
+        calculateMetadata={async (ctx) => ({
+          ...(await calcEpisodeTitleMetadata(ctx)),
+          ...resolveRes(ctx.props),
+        })}
         defaultProps={{
           series: "THE SERIES",
           episode: "E01",
@@ -158,10 +168,11 @@ export const Root = () => {
         component={WhiteboardChip}
         durationInFrames={Math.round(5 * FPS)}
         fps={FPS}
-        width={WIDTH}
-        height={HEIGHT}
         schema={whiteboardChipSchema}
-        calculateMetadata={calcWhiteboardChipMetadata}
+        calculateMetadata={async (ctx) => ({
+          ...(await calcWhiteboardChipMetadata(ctx)),
+          ...resolveRes(ctx.props),
+        })}
         defaultProps={{
           term: "example",
           note: "A short whiteboard note goes here.",
@@ -173,6 +184,44 @@ export const Root = () => {
           durationSeconds: 5,
         }}
       />
+
+      {/* ── Design layer (kit) — folded in from the former kit-index entry ──
+          SURFACE 1 — canonical parameterized composition. Drive it with
+          --props '{"themeId":"blade_runner"}' or inline '{"theme":{...}}';
+          videoThemeSchema validates inline theme JSON at the boundary. Authored
+          PORTRAIT (1080x1920); theme reaches the kit via input props ->
+          ThemeProvider, never a static theme import. */}
+      <Composition
+        id="KitPreview"
+        component={KitPreview}
+        durationInFrames={540}
+        fps={30}
+        width={1080}
+        height={1920}
+        schema={z.object({
+          themeId: themeIdEnum.optional(),
+          theme: videoThemeSchema.optional(),
+        })}
+        defaultProps={{ themeId: DEFAULT_THEME_ID }}
+      />
+
+      {/* SURFACE 2 — Studio contact sheet: same component, one fixed themeId per
+          entry, so every theme is scrubbable side-by-side. Ids are slugged
+          (underscores -> dashes) per the Remotion id charset rule. */}
+      <Folder name="kit-themes">
+        {themeList.map(({ id }) => (
+          <Composition
+            key={id}
+            id={`Kit-${id.replace(/_/g, "-")}`}
+            component={KitPreview}
+            durationInFrames={540}
+            fps={30}
+            width={1080}
+            height={1920}
+            defaultProps={{ themeId: id }}
+          />
+        ))}
+      </Folder>
     </>
   );
 };

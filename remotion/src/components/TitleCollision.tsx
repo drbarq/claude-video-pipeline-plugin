@@ -6,12 +6,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { colors, easings, fonts, springs as springConf } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["500", "600", "800"],
-});
+import { easings, springs as springConf } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onSurface } from "../themes/contrast";
 
 export const titleCollisionSchema = z.object({
   series: z.string(),
@@ -31,6 +28,8 @@ export const TitleCollision: React.FC<TitleCollisionProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames, width: vw } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   // Chip entrance
   const enter = spring({
@@ -88,12 +87,12 @@ export const TitleCollision: React.FC<TitleCollisionProps> = ({
           transform: `scale(${scale})`,
           transformOrigin: "right top",
           clipPath: clip,
-          backgroundColor: colors.surface,
-          borderLeft: `2px solid ${colors.accent}`,
+          backgroundColor: theme.palette.surface,
+          borderLeft: `2px solid ${theme.palette.accent}`,
           borderRadius: 8,
           padding: "16px 28px",
           boxSizing: "border-box",
-          fontFamily: `${interFamily}, ${fonts.sans}`,
+          fontFamily: fonts.sans,
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
@@ -105,7 +104,7 @@ export const TitleCollision: React.FC<TitleCollisionProps> = ({
         <div
           style={{
             fontSize: 12,
-            color: colors.accent,
+            color: theme.palette.accent,
             letterSpacing: 4,
             fontWeight: 500,
             textTransform: "uppercase",
@@ -120,7 +119,7 @@ export const TitleCollision: React.FC<TitleCollisionProps> = ({
             fontSize: 28,
             fontWeight: 800,
             letterSpacing: 2,
-            color: colors.fg,
+            color: onSurface(theme),
             lineHeight: 1.0,
             whiteSpace: "nowrap",
           }}

@@ -6,12 +6,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { colors, easings, fonts, sizes } from "../theme";
-
-const { fontFamily: interFamily } = loadInter("normal", {
-  weights: ["400", "500", "600"],
-});
+import { easings } from "../theme";
+import { useTheme, useFonts } from "../themes/context";
+import { onBg, onBgMuted } from "../themes/contrast";
 
 export const episodeTitleSchema = z.object({
   series: z.string(),
@@ -41,6 +38,8 @@ export const EpisodeTitle: React.FC<EpisodeTitleProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  const theme = useTheme();
+  const fonts = useFonts();
 
   const enterDur = fps * 0.6;
   const exitStart = durationInFrames - fps * 0.6;
@@ -72,9 +71,9 @@ export const EpisodeTitle: React.FC<EpisodeTitleProps> = ({
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: colors.bg,
+        backgroundColor: theme.palette.bg,
         opacity,
-        fontFamily: `${interFamily}, ${fonts.sans}`,
+        fontFamily: fonts.sans,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -83,8 +82,8 @@ export const EpisodeTitle: React.FC<EpisodeTitleProps> = ({
     >
       <div
         style={{
-          color: colors.fgMuted,
-          fontSize: sizes.caption,
+          color: onBgMuted(theme),
+          fontSize: 16,
           letterSpacing: 4,
           fontWeight: 500,
           textTransform: "uppercase",
@@ -95,8 +94,8 @@ export const EpisodeTitle: React.FC<EpisodeTitleProps> = ({
       </div>
       <div
         style={{
-          color: colors.fg,
-          fontSize: sizes.hero,
+          color: onBg(theme),
+          fontSize: 64,
           fontWeight: 600,
           letterSpacing: -1,
           transform: `translateY(${titleRise}px)`,
@@ -108,7 +107,7 @@ export const EpisodeTitle: React.FC<EpisodeTitleProps> = ({
         style={{
           width: 56 * ruleIn,
           height: 2,
-          backgroundColor: colors.accent,
+          backgroundColor: theme.palette.accent,
           marginTop: 28,
           transformOrigin: "left",
         }}

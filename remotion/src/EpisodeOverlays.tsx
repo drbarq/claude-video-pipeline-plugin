@@ -1,28 +1,48 @@
 import { AbsoluteFill, Sequence } from "remotion";
 import { TextureLayer } from "./components/TextureLayer";
 import { ChapterCard } from "./components/ChapterCard";
-import { KeyTermChip } from "./components/KeyTermChip";
 import { PermissionLadder } from "./components/PermissionLadder";
-import { TitleCollision } from "./components/TitleCollision";
 import { Schematic } from "./components/Schematic";
 import { NetworkClosure } from "./components/NetworkClosure";
 import { PermissionDialogTakeover } from "./components/PermissionDialogTakeover";
 import { PromptUnderline } from "./components/PromptUnderline";
 import { FloatingImage } from "./components/FloatingImage";
 import { FloatingVideo } from "./components/FloatingVideo";
-import { NameCard } from "./components/NameCard";
+// Design-system (kit) overlays — bold, portrait-authored at 1080x1920. These
+// replace the small legacy chips for title / key-term / identity overlays.
+import { LowerThird } from "./kit/LowerThird";
+import { KeyTermChip as KitKeyTermChip } from "./kit/KeyTermChip";
 import type { EpisodeConfig } from "./episode-config-schema";
+import { ThemeProvider } from "./themes/context";
+import { getTheme, DEFAULT_THEME_ID, type ThemeId } from "./themes/registry";
+import type { VideoTheme } from "./themes/types";
 
 const FPS_DEFAULT = 30;
 
 interface EpisodeOverlaysProps {
   config: EpisodeConfig;
+  // Preset id lookup (engineer default when absent).
+  themeId?: ThemeId;
+  // Inline theme JSON (the per-episode "theme is data" path). Takes precedence
+  // over themeId. Validated at the --props boundary by videoThemeSchema in Root.
+  theme?: VideoTheme;
 }
+
+// resolveTheme precedence (mirrors KitPreview.tsx):
+//   (1) props.theme  — inline JSON VideoTheme (validated upstream)
+//   (2) props.themeId — preset lookup
+//   (3) engineer default
+const resolveTheme = (props: EpisodeOverlaysProps): VideoTheme => {
+  if (props.theme) return props.theme;
+  return getTheme(props.themeId ?? DEFAULT_THEME_ID);
+};
 
 // Generic episode overlay master composition. Reads a config object
 // (parsed from renders/{episode}/animations-{variant}.json) and walks it,
 // rendering only the sections that are present.
-export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = ({ config }) => {
+export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = (props) => {
+  const { config } = props;
+  const theme = resolveTheme(props);
   const fps = config.fps ?? FPS_DEFAULT;
   const sec = (s: number) => Math.round(s * fps);
 
@@ -35,6 +55,7 @@ export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = ({ config }) => {
     config.chip_fire_seconds ?? deriveChipFireSeconds(config);
 
   return (
+    <ThemeProvider theme={theme}>
     <AbsoluteFill style={{ backgroundColor: "transparent" }}>
       {/* Title chip */}
       {config.title ? (
@@ -43,10 +64,13 @@ export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = ({ config }) => {
           durationInFrames={sec(config.title.duration)}
           layout="none"
         >
-          <TitleCollision
-            series={config.title.series}
-            episode={config.title.episode}
+          <LowerThird
             title={config.title.title}
+            handle={
+              config.title.episode
+                ? `${config.title.series} · ${config.title.episode}`
+                : config.title.series
+            }
           />
         </Sequence>
       ) : null}
@@ -96,12 +120,7 @@ export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = ({ config }) => {
           durationInFrames={sec(kt.duration)}
           layout="none"
         >
-          <KeyTermChip
-            term={kt.term}
-            definition={kt.definition}
-            anchor={kt.anchor}
-            durationSeconds={kt.duration}
-          />
+          <KitKeyTermChip term={kt.term} definition={kt.definition} />
         </Sequence>
       ))}
 
@@ -221,27 +240,25 @@ export const EpisodeOverlays: React.FC<EpisodeOverlaysProps> = ({ config }) => {
           durationInFrames={sec(config.name_card.duration)}
           layout="none"
         >
-          <NameCard
-            name={config.name_card.name}
-            title={config.name_card.title}
-            website={config.name_card.website}
-            tiktok={config.name_card.tiktok}
-            github={config.name_card.github}
-            linkedin={config.name_card.linkedin}
-            durationSeconds={config.name_card.duration}
+          <LowerThird
+            title={config.name_card.name}
+            handle={config.name_card.title}
           />
         </Sequence>
       ) : null}
 
-      {/* Texture layer always on top */}
-      <TextureLayer
-        sledgehammerWindows={sledgehammerWindows.map((w) => ({
-          from: sec(w.from),
-          to: sec(w.to),
-        }))}
-        chipFireFrames={chipFireSeconds.map((s) => sec(s))}
-      />
+      {/* Engineer-documentary film texture — opt-in via config.texture (default off). */}
+      {config.texture ? (
+        <TextureLayer
+          sledgehammerWindows={sledgehammerWindows.map((w) => ({
+            from: sec(w.from),
+            to: sec(w.to),
+          }))}
+          chipFireFrames={chipFireSeconds.map((s) => sec(s))}
+        />
+      ) : null}
     </AbsoluteFill>
+    </ThemeProvider>
   );
 };
 

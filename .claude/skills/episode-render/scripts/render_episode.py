@@ -93,6 +93,47 @@ def run_ffmpeg(cmd: list[str], label: str) -> None:
 
 # ── Cutting and concat ───────────────────────────────────────────────────────
 
+def build_vfilter(scale: str | None) -> list[str]:
+    """Build the -vf chain from pipeline.config.json render.{resolution,crop}.
+
+    When `render.crop` is set (e.g. "center"), the source is cropped to the
+    config resolution's aspect ratio (centered) and scaled to that resolution —
+    this is how a 16:9 source becomes a 9:16 vertical cut without letterboxing,
+    assuming the subject is framed center. `--scale 1080p/720p` becomes a preview
+    downscale: N is the SHORT side, the config aspect is preserved (so portrait
+    1080x1920 → 720x1280 at `--scale 720p`).
+
+    With no `render.crop`, behaviour is the legacy downscale: `--scale 1080p` →
+    `scale=-2:1080`, preserving the native source aspect.
+    """
+    res = RENDER_CFG.get("resolution") or {}
+    w, h = res.get("width"), res.get("height")
+    crop_mode = RENDER_CFG.get("crop")
+
+    if crop_mode == "center" and w and h:
+        ow, oh = int(w), int(h)
+        if scale in ("1080p", "720p"):
+            short = int(scale[:-1])
+            if w <= h:                       # portrait → short side is width
+                ow, oh = short, round(short * h / w)
+            else:                            # landscape → short side is height
+                oh, ow = short, round(short * w / h)
+            ow -= ow % 2
+            oh -= oh % 2
+        # Centered crop to the w:h aspect, then scale to the target dims.
+        crop = f"crop='min(iw,ih*{w}/{h})':'min(ih,iw*{h}/{w})'"
+        return [crop, f"scale={ow}:{oh}", "setsar=1"]
+    elif crop_mode and crop_mode != "center":
+        raise ValueError(f"unsupported render.crop {crop_mode!r} (only 'center' is implemented)")
+
+    # Legacy: optional preview downscale, native aspect preserved.
+    if scale == "1080p":
+        return ["scale=-2:1080"]
+    if scale == "720p":
+        return ["scale=-2:720"]
+    return []
+
+
 def cut_segment(
     source: Path,
     in_time: float,
@@ -123,11 +164,7 @@ def cut_segment(
     each short window independently. Normalization happens once over the full
     output in concat_segments().
     """
-    vfilter: list[str] = []
-    if scale == "1080p":
-        vfilter.append("scale=-2:1080")
-    elif scale == "720p":
-        vfilter.append("scale=-2:720")
+    vfilter = build_vfilter(scale)
 
     # Seek AFTER -i for frame-accurate cut + CFR-clean segment timing.
     # Fast-seek (-ss before -i) lands on the nearest keyframe and inherits the
